@@ -28,7 +28,8 @@ const key = 'bubbleisle.v1',
   keys = new Map(),
   drafts = {},
   delays = new Map();
-let state = JSON.parse(localStorage.getItem(key) || 'null') || Pond.start();
+const stored = localStorage.getItem(key);
+let state = JSON.parse(stored || 'null') || Pond.start();
 let room = 'bay',
   selected = state.fish[0].id,
   headTab = 'growth',
@@ -44,6 +45,10 @@ let room = 'bay',
   lastErr = '',
   revealed = 60;
 state.groups ??= [{ id: 'bay', name: '珊瑚小湾', members: state.fish.map((f) => f.id), topic: '' }];
+Home.upgrade(state, !stored);
+room = state.houseId;
+selected = state.fish[0].id;
+Tide.init(state);
 const getGroup = (id = room) => state.groups.find((g) => g.id === id);
 const members = () => state.fish.filter((x) => getGroup()?.members.includes(x.id));
 const group = () => !!getGroup(),
@@ -67,6 +72,7 @@ function save() {
 function today() {
   if (state.day !== day()) {
     state.calls = 0;
+    state.usage = { actual: 0, estimated: 0, attempts: {} };
     state.day = day();
     save();
   }
@@ -77,16 +83,9 @@ function time(t) {
 function date(t) {
   return new Date(t).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + time(t);
 }
-const av = (f, c = '') =>
-  '<span class="av ' +
-  c +
-  '" style="--tone:' +
-  colors[f.pic] +
-  '"><img alt="" src="f' +
-  f.pic +
-  '.svg"></span>';
+const av = portrait;
 function brand() {
-  return '<div class="brand"><div class="brandpic"><img src="f0.svg" alt=""></div><div>泡泡屿<small>BUBBLE ISLE</small></div></div>';
+  return '<div class="brand"><div class="brandpic"><img src="mini.png" alt=""></div><div>同檐<small>UNDER ONE ROOF</small></div></div>';
 }
 function toast(t) {
   const n = $('#toast');
@@ -113,7 +112,7 @@ const label = (f) =>
         : f.provider === 'deepseek'
           ? 'DeepSeek'
           : f.model;
-const available = (f) => f.provider === 'local' || keys.has(f.id);
+const available = (f) => (f.provider === 'local' ? state.demo !== false : keys.has(f.id));
 const pool = () => members().filter((f) => available(f) && f.energy > 0);
 function groups() {
   return (
@@ -126,6 +125,7 @@ function groups() {
           'room:' + g.id,
           '<span class="roomname">' +
             e(g.name) +
+            lastLine(g.id) +
             '</span><span class="num">' +
             g.members.length +
             '</span>',
@@ -173,7 +173,7 @@ function makeGroup(edit = false) {
     const form = new FormData(ev.target),
       ids = form.getAll('member'),
       name = form.get('title').trim();
-    if (ids.length < 2) return toast('请至少选两条鱼。');
+    if (ids.length < 2) return toast('请至少选两位伙伴。');
     if (!name || state.groups.some((g) => g.name === name && g.id !== orig?.id))
       return toast('给这个群起一个不重复的名字吧。');
     const next = { id: orig?.id || uid(), name, members: ids, topic: form.get('topic').trim() };
@@ -188,13 +188,14 @@ function side() {
     brand() +
     groups() +
     '<div class="listLabel">私聊伙伴' +
-    ib('new', 'plus', '添加小鱼') +
+    ib('new', 'plus', '添加伙伴') +
     '</div><div class="contacts">' +
     contacts() +
     '</div>' +
     '<div class="sidefoot">' +
-    button('new', '添加小鱼', 'circle-plus', 'new') +
-    button('settings', '鱼塘设置', 'settings-2', 'rowbtn') +
+    button('residents', '邀请入住', 'circle-plus', 'new') +
+    button('souls', '灵魂连接', 'waves', 'rowbtn') +
+    button('settings', '应用设置', 'settings-2', 'rowbtn') +
     '<div class="quota">' +
     ic('waves', 17) +
     ' 今日 API 用量 <b>' +
@@ -216,120 +217,16 @@ function contacts() {
           e(label(f)) +
           ' · 活跃 ' +
           f.energy +
-          '</small></div><span class="dot ' +
-          (!available(f) || !f.energy ? 'off' : '') +
+          '</small>' +
+          lastLine(f.id) +
+          '</div><span class="dot ' +
+          (!available(f) || !f.energy ? 'off' : localMode(f) ? 'demo' : '') +
           '"></span>',
         '',
         'contact ' + (room === f.id ? 'active' : ''),
       ),
     )
     .join('');
-}
-function topbar() {
-  return (
-    '<div class="barTitle">' +
-    ib('chats', 'menu', '选择群聊或私聊') +
-    (group() ? '<div class="bayIcon">' + ic('waves', 23) + '</div>' : av(fish(room))) +
-    '<div><strong>' +
-    (group() ? e(getGroup().name) : e(fish(room).name)) +
-    '</strong><small>' +
-    (group()
-      ? members().length +
-        ' 位鱼友 · ' +
-        (members().every((f) => f.provider === 'local') ? '离线小剧场' : pool().length + ' 位参与接话')
-      : '悄悄话 · ' + e(label(fish(room)))) +
-    '</small></div></div>' +
-    '<div class="barActs">' +
-    (group()
-      ? ib('editGroup', 'users', '群聊设置') +
-        button(
-          'auto',
-          auto ? '暂停 · ' + left : '自动漫聊',
-          auto ? 'pause' : 'play',
-          'auto ' + (auto ? 'live' : ''),
-        )
-      : '') +
-    ib('journal', 'book-heart', '养成手账') +
-    ib('settings', 'settings-2', '鱼塘设置') +
-    '</div>'
-  );
-}
-function aquarium() {
-  const list = group() ? members() : [fish(room)];
-  return (
-    '<div class="glass"><div class="sea"></div>' +
-    Array.from(
-      { length: 19 },
-      (_, i) =>
-        '<i class="bubble" style="left:' +
-        ((19 * i + 2) % 100) +
-        '%;--n:' +
-        (4 + (i % 6) * 2) +
-        'px;animation-duration:' +
-        (5 + (i % 7)) +
-        's;animation-delay:-' +
-        i * 3.7 +
-        's"></i>',
-    ).join('') +
-    list
-      .map((f, i) => {
-        const coords =
-          list.length <= 3
-            ? [
-                [18, 52],
-                [52, 38],
-                [81, 57],
-              ]
-            : list.length === 4
-              ? [
-                  [14, 42],
-                  [38, 63],
-                  [61, 32],
-                  [84, 54],
-                ]
-              : [
-                  [12, 37],
-                  [31, 62],
-                  [49, 32],
-                  [68, 62],
-                  [87, 35],
-                  [50, 75],
-                ];
-        const pos =
-          list.length === 1
-            ? [50, 46]
-            : list.length === 2
-              ? [
-                  [27, 43],
-                  [73, 55],
-                ][i]
-              : coords[i];
-        return (
-          '<button data-a="select:' +
-          f.id +
-          '" style="left:' +
-          pos[0] +
-          '%;top:' +
-          pos[1] +
-          '%;--t:' +
-          i +
-          ';--dir:' +
-          (i % 3 === 2 ? -1 : 1) +
-          '" class="swim ' +
-          (list.length > 3 ? 'tiny ' : '') +
-          (list.length > 5 ? 'six ' : '') +
-          '" title="查看' +
-          e(f.name) +
-          '的养成记录"><img src="f' +
-          f.pic +
-          '.svg" alt=""><span>' +
-          e(f.name) +
-          '</span></button>'
-        );
-      })
-      .join('') +
-    '</div>'
-  );
 }
 function bubble(m) {
   const mine = m.from === 'me',
@@ -340,13 +237,17 @@ function bubble(m) {
     '" class="message ' +
     (mine ? 'mine' : '') +
     '">' +
-    (mine
-      ? '<div class="me">' + ic('sailboat', 22) + '</div>'
-      : button('select:' + f.id, av(f), '', 'face', f.name)) +
+    (mine ? '' : button((group() ? 'room:' : 'select:') + f.id, av(f), '', 'face', f.name)) +
     '<div class="words"><div class="who">' +
     (mine
       ? e(state.voice)
-      : '<b style="color:' + colors[f.pic] + '">' + e(f.name) + '</b><em>' + e(m.via) + '</em>') +
+      : '<b style="color:' +
+        colors[f.pic] +
+        '">' +
+        e(f.name) +
+        '</b><em>' +
+        e(m.via === '离线' || m.via === '开场' ? '' : m.via) +
+        '</em>') +
     '<time>' +
     time(m.at) +
     '</time></div><div class="msgrow"><div class="say">' +
@@ -381,7 +282,7 @@ function thread() {
           '<b>只有你和' +
           e(fish(room).name) +
           '</b><p>这里的消息不会传入群聊。</p></div>') +
-    (typing ? '<div class="loading">' + e(typing) + ' 正在吐泡泡<i>···</i></div>' : '') +
+    (typing ? '<div class="loading">' + e(typing) + ' 正在输入<i>···</i></div>' : '') +
     (lastErr
       ? '<div class="fault">' +
         e(lastErr) +
@@ -389,29 +290,6 @@ function thread() {
         button('retry', '再试一次', 'rotate-ccw', 'link') +
         '</div>'
       : '')
-  );
-}
-function foot() {
-  return (
-    '<div class="chips">' +
-    button('topic', '抛个话题', 'dice-5', 'chip') +
-    (group()
-      ? button('round', '围观一轮', 'message-circle-more', 'chip') +
-        button(
-          'mention',
-          target ? '@' + e(fish(target)?.name) : '点名',
-          'at-sign',
-          'chip ' + (target ? 'marked' : ''),
-        )
-      : '') +
-    (busy ? button('stop', '停止', 'square', 'stop') : '') +
-    '</div><form id="compose"><input id="draft" maxlength="500" autocomplete="off" placeholder="' +
-    (target ? '对 ' + e(fish(target)?.name) + ' 说…' : group() ? '和小鱼们聊点什么…' : '写一句悄悄话…') +
-    '" value="' +
-    e(drafts[room]) +
-    '"><button class="send" title="发送" aria-label="发送">' +
-    ic('send-horizontal', 21) +
-    '</button></form>'
   );
 }
 function profile() {
@@ -464,7 +342,7 @@ function profile() {
     f.energy +
     '" style="--n:' +
     f.energy +
-    '%"><div class="quiet"><span>潜水</span><span>话痨</span></div><p id="explain">' +
+    '%"><div class="quiet"><span>安静</span><span>话痨</span></div><p id="explain">' +
     explain(f) +
     '</p>' +
     button(
@@ -473,6 +351,10 @@ function profile() {
       'unplug',
       'setup',
     ) +
+    '<div class="pairs">' +
+    button('exportCard:' + f.id, '分享人设', 'feather', 'chip') +
+    button('bond', '关系手账', 'heart', 'chip') +
+    '</div>' +
     '<div class="tabs">' +
     [
       ['growth', '成长记录'],
@@ -493,7 +375,7 @@ function explain(f) {
     ? '只在私聊或被点名时回复。'
     : !available(f)
       ? '本次尚未输入密钥，暂不参与群聊。'
-      : '漫聊时轮到它，约等 ' + Math.round(Pond.interval(f) / 1000) + ' 秒。值越高越容易接话。';
+      : '漫聊时轮到她，约等 ' + Math.round(Pond.interval(f) / 1000) + ' 秒。值越高越容易接话。';
 }
 function entry(m) {
   return button(
@@ -535,7 +417,7 @@ function diary(f, list) {
     ic('shell', 16) +
     '<div><b>' +
     e(f.name) +
-    ' 来到泡泡屿</b><p>每发一条聊天消息 +1，开场对白不计。' +
+    ' 来到同檐</b><p>每发一条聊天消息 +1，开场对白不计。' +
     (f.xp === 0 ? '试试「围观一轮」。' : '') +
     '</p></div></div>'
   );
@@ -548,7 +430,7 @@ function draw() {
     '</aside><main><header>' +
     topbar() +
     '</header>' +
-    aquarium() +
+    scene() +
     '<div id="stream">' +
     thread() +
     '</div><footer>' +
@@ -556,6 +438,7 @@ function draw() {
     '</footer></main><section>' +
     profile() +
     '</section>';
+  mountScene();
   bottom();
 }
 function bottom() {
@@ -568,6 +451,7 @@ function refresh() {
   $('section').innerHTML = profile();
   $('#stream').innerHTML = thread();
   $('.chips').outerHTML = foot().split('<form')[0];
+  updateScene();
   bottom();
   if (sheet.open && sheet.dataset.page === 'journal') $('.sheetprofile').innerHTML = profile();
 }
@@ -586,7 +470,7 @@ function modal(title, body, page = '') {
   sheet.scrollTop = 0;
 }
 function journal() {
-  modal('我的小鱼', '<div class="sheetprofile">' + profile() + '</div>', 'journal');
+  modal('我的伙伴', '<div class="sheetprofile">' + profile() + '</div>', 'journal');
 }
 function select(id, open = false) {
   selected = id;
@@ -595,6 +479,11 @@ function select(id, open = false) {
   else $('section').innerHTML = profile();
 }
 function route(id) {
+  if (priv() && mode() === 'watch') {
+    cabin().view = 'live';
+    save();
+  }
+  if (group() && !getGroup(id)) returnGroup = room;
   stop();
   sheet.close();
   room = id;
@@ -612,14 +501,16 @@ window.replyBridge = (id, status, body) => {
   const task = waits.get(id);
   if (task) task({ status, body });
 };
-async function model(f, channel, signal) {
+async function model(f, channel, signal, initiative) {
   today();
-  if (state.calls >= state.limit) throw Error('今天的 API 请求次数已用完。可以在鱼塘设置中调整。');
+  if (state.calls >= state.limit) throw Error('今天的 API 请求次数已用完。可以在应用设置中调整。');
   const secret = keys.get(f.id);
-  if (!secret) throw Error('请打开这条鱼的人设页，重新输入本次使用的密钥。');
+  if (!secret) throw Error('请打开这位伙伴的人设页，重新输入本次使用的密钥。');
   const url = f.provider === 'compatible' ? f.url : providers[f.provider].url;
-  const payload = JSON.stringify(Pond.request(f, channel, state));
-  state.calls++;
+  const request = Pond.request(f, channel, state, initiative);
+  const payload = JSON.stringify(request),
+    stamp = state.day;
+  const hold = Tide.reserve(state, payload, request.max_tokens || request.max_output_tokens);
   save();
   let status, body;
   try {
@@ -640,15 +531,18 @@ async function model(f, channel, signal) {
       }).finally(() => waits.delete(id)));
     } else {
       const compat = f.provider === 'compatible';
-      const res = await fetch(compat ? url : '/reply/' + f.provider, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + secret },
-        body: payload,
-        signal,
-        redirect: 'error',
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-      });
+      const res = await fetch(
+        compat || location.protocol === 'chrome-extension:' ? url : '/reply/' + f.provider,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + secret },
+          body: payload,
+          signal,
+          redirect: 'error',
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+        },
+      );
       status = res.status;
       body = await res.text();
     }
@@ -666,9 +560,50 @@ async function model(f, channel, signal) {
         0: '连接失败，请检查网络与接口地址',
       }[status] || '接口返回 ' + status + '，请检查模型及访问权限。',
     );
-  return Pond.answer(f.provider, JSON.parse(body));
+  const data = JSON.parse(body);
+  if (stamp === state.day) {
+    Tide.settle(state, hold, data.usage);
+    save();
+  }
+  return Pond.answer(f.provider, data);
+}
+let invited = false,
+  inviteTimer;
+function invite() {
+  if (invited || busy) {
+    stop();
+    return;
+  }
+  today();
+  const f = fish(room);
+  if (!f) return;
+  if (!available(f) || !Tide.eligible(state, f))
+    return toast('当前未就绪、休息中或主动额度已用完。请查看人设里的作息和限次。');
+  const r = cabin();
+  if (r.unanswered) return toast('上次主动消息还没回复，先聊一句再开启吧。');
+  invited = true;
+  refresh();
+  const g = generation;
+  toast('前台等候 ' + f.delay + ' 分钟后尝试搭话，最多主动发一条。');
+  function attempt() {
+    today();
+    if (!invited || g !== generation) return;
+    if (document.hidden || sheet.open || !Tide.eligible(state, f) || r.unanswered || busy) {
+      stop();
+      return;
+    }
+    if (Math.random() * 100 >= f.reach) {
+      inviteTimer = setTimeout(attempt, f.delay * 60000);
+      return;
+    }
+    invited = false;
+    speak(f, g, true);
+  }
+  inviteTimer = setTimeout(attempt, f.delay * 60000);
 }
 function stop() {
+  clearTimeout(inviteTimer);
+  invited = false;
   generation++;
   auto = false;
   busy = false;
@@ -694,6 +629,8 @@ function wait(ms) {
 }
 function storeMsg(m) {
   state.log.push(m);
+  Tide.record(state, m);
+  if (m.from === 'me') cabin().unanswered = false;
   if (m.from !== 'me') {
     const f = fish(m.from),
       marks = (state.stats[f.id] ??= []);
@@ -703,22 +640,32 @@ function storeMsg(m) {
       if (!marks.some((s) => s.what === what))
         marks.push({ what, at: m.at, mid: m.id, text: m.text.slice(0, 70) });
     }
-    if (getGroup(m.room)) mark('第一次在群里冒泡');
+    if (getGroup(m.room)) mark('第一次在群里发言');
     else mark('第一次悄悄话');
     if (a !== stage(f.xp)) {
       mark('升级到「' + stages[stage(f.xp)] + '」');
       toast(f.name + ' 获得新称号 · ' + stages[stage(f.xp)]);
     }
-    if (m.via !== '离线') mark('第一次使用模型回复');
+    if (f.provider !== 'local') mark('第一次使用模型回复');
   }
   save();
 }
 function recent() {
   return state.log.filter((m) => m.room === room).at(-1)?.from;
 }
-async function speak(f, gen) {
+async function speak(f, gen, initiative = false) {
   if (!f || gen !== generation) return false;
+  if (!available(f)) {
+    toast('灵魂离线，请在模型与人设中连接 API 或开启演示。');
+    return false;
+  }
   const channel = room;
+  if (initiative) {
+    today();
+    if (!Tide.eligible(state, f)) return false;
+    state.usage.attempts[f.id] = (state.usage.attempts[f.id] || 0) + 1;
+    save();
+  }
   busy = true;
   typing = f.name;
   lastErr = '';
@@ -730,10 +677,18 @@ async function speak(f, gen) {
     let text;
     if (f.provider === 'local') {
       await wait(850 + Math.random() * 650);
-      text = Pond.offline(f, channel, state);
-    } else text = await model(f, channel, abort.signal);
+      text = Pond.offline(f, channel, state, initiative);
+    } else text = await model(f, channel, abort.signal, initiative);
     if (gen !== generation) return false;
-    storeMsg({ id: uid(), from: f.id, text, room: channel, via: label(f), at: Date.now() });
+    if (initiative && !group()) cabin().unanswered = true;
+    storeMsg({
+      id: uid(),
+      from: f.id,
+      text,
+      room: channel,
+      via: (initiative ? '主动 · ' : '') + label(f),
+      at: Date.now(),
+    });
     return true;
   } catch (err) {
     if (gen === generation) {
@@ -756,7 +711,7 @@ async function round(first = null, forceTwo = false) {
   const g = generation;
   const a = first || choose(pool(), forceTwo ? recent() : '') || choose(pool(), '');
   if (!a) {
-    toast('还没有活跃的小鱼，调高活跃值或连接模型后再试。');
+    toast('还没有活跃的伙伴，调高活跃值或连接模型后再试。');
     return;
   }
   if ((await speak(a, g)) && g === generation && group() && (forceTwo || !first)) {
@@ -764,22 +719,40 @@ async function round(first = null, forceTwo = false) {
     if (b) await speak(b, g);
   }
 }
+function livePool() {
+  today();
+  return pool()
+    .filter((f) => Tide.eligible(state, f))
+    .map((f) => ({ ...f, energy: (f.energy * f.reach) / 100 }));
+}
 function loop() {
   if (!auto) return;
-  if (left <= 0 || pool().length < 2) {
+  const list = livePool();
+  if (left <= 0 || list.length < 2) {
     stop();
-    toast('漫聊结束，小鱼们休息啦。');
+    toast(left <= 0 ? '本轮漫聊结束。' : '活跃伙伴不足两位，请检查作息与主动限额。');
     return;
   }
   const g = generation;
-  const f = choose(pool(), recent()) || choose(pool(), '');
+  const last = recent(),
+    turn = choose(list, last) || choose(list, '');
+  const f = fish(turn.id);
   timer = setTimeout(async () => {
-    if (g !== generation || !auto || document.hidden) return;
-    if (!available(f) || !f.energy || pool().length < 2) {
+    if (g !== generation || !auto) return;
+    if (document.hidden || sheet.open) {
+      stop();
+      return;
+    }
+    if (livePool().length < 2 || !Tide.eligible(state, f)) {
       loop();
       return;
     }
-    if ((await speak(f, g)) && g === generation && auto) {
+    const ok = await speak(f, g, true);
+    if (g === generation && auto) {
+      if (!ok) {
+        stop();
+        return;
+      }
       left--;
       refresh();
       loop();
@@ -791,6 +764,14 @@ function send(text) {
   const f = group()
     ? fish(target) || members().find((q) => text.startsWith('@' + q.name + ' ') || text === '@' + q.name)
     : fish(room);
+  if (f && !available(f)) {
+    toast('灵魂离线，请先连接模型或开启演示。');
+    return;
+  }
+  if (!f && !pool().length) {
+    toast('暂无可回应的伙伴，请检查模型和活跃度。');
+    return;
+  }
   stop();
   lastErr = '';
   target = '';
@@ -804,16 +785,17 @@ function send(text) {
 function config(f) {
   stop();
   const create = !f;
-  if (create && state.fish.length >= 6) return toast('小湾最多容纳 6 条小鱼。');
+  if (create && state.fish.length >= 24) return toast('最多可添加 24 位伙伴。');
   const x = f || {
     name: '',
-    pic: state.fish.length,
+    pic: state.fish.length % 9,
     energy: 55,
     persona: '',
     model: '',
     provider: 'local',
     url: '',
   };
+  const sources = state.fish.filter((f) => f.id !== x.id && keys.has(f.id) && f.provider !== 'local');
   const picker = Object.entries(providers)
     .map(
       ([id, v]) =>
@@ -821,7 +803,7 @@ function config(f) {
     )
     .join('');
   modal(
-    create ? '领养小鱼' : '人设与模型',
+    create ? '添加伙伴' : '人设与模型',
     '<form id="editor">' +
       (create
         ? '<p>' +
@@ -857,6 +839,14 @@ function config(f) {
       '" style="--n:' +
       x.energy +
       '%"></label>' +
+      traitsPanel(x) +
+      (sources.length
+        ? '<label>复用本次连接<select name="reuse" id="reuse"><option value="">独立配置</option>' +
+          sources
+            .map((f) => '<option value="' + f.id + '">' + e(f.name + ' · ' + f.model) + '</option>')
+            .join('') +
+          '</select></label>'
+        : '') +
       '<label>对话来源<select id="provider" name="provider">' +
       picker +
       '</select></label><div id="connection"></div><div class="buttons">' +
@@ -884,10 +874,25 @@ function config(f) {
           ' placeholder="' +
           (has ? '留空沿用本次密钥' : '粘贴此服务的 API 密钥') +
           '"></label>' +
-          '<p>模型可能收费。保存后发送消息或围观时，该服务会收到这条鱼的人设、当前房间最近 10 条非开场消息与最多 3 条更早的收藏。群消息可被群内不同服务读取，私聊只发给这条鱼选用的服务。切换服务后也会带入该房间历史。' +
+          '<p>模型可能收费。保存后发送消息或围观时，该服务会收到这位伙伴的人设、当前房间近期对话、相关回忆、摘要、收藏和关系数值。群消息可被群内不同服务读取，私聊只发给这位伙伴选用的服务。切换服务后也会带入该房间历史。' +
           (custom ? '仅使用可信端点。电脑端需要 CORS。' : '') +
           '</p>';
   }
+  if ($('#reuse'))
+    $('#reuse').onchange = () => {
+      const f = fish($('#reuse').value);
+      $('#provider').disabled = !!f;
+      if (f) {
+        $('#provider').value = f.provider;
+        $('#connection').innerHTML =
+          '<p>保存后沿用 ' +
+          e(f.name) +
+          ' 本次的模型与密钥。会话和记忆仍独立。后续修改各自生效。服务将收到本房间上下文，可能产生费用。</p>';
+      } else {
+        $('#provider').value = x.provider;
+        connection();
+      }
+    };
   $('#provider').onchange = connection;
   connection();
   $('#editor').onsubmit = (ev) => {
@@ -896,6 +901,14 @@ function config(f) {
     data.name = data.name.trim();
     if (!data.name || state.fish.some((q) => q.id !== x.id && q.name === data.name))
       return toast('请使用未重复的昵称。');
+    const source = sources.find((f) => f.id === data.reuse);
+    if (source)
+      Object.assign(data, {
+        provider: source.provider,
+        model: source.model,
+        url: source.url,
+        secret: keys.get(source.id),
+      });
     const p = data.provider,
       custom = p === 'compatible',
       id = x.id || uid(),
@@ -903,7 +916,12 @@ function config(f) {
     if (p !== 'local') {
       if (!data.model.trim()) return toast('请填写模型名');
       if (custom) {
-        const u = new URL(data.url);
+        let u;
+        try {
+          u = new URL(data.url);
+        } catch {
+          return toast('请填写有效的 HTTPS 接口地址。');
+        }
         if (
           u.protocol !== 'https:' ||
           u.username ||
@@ -929,6 +947,7 @@ function config(f) {
       model: data.model?.trim() || '',
       url: custom ? data.url : '',
       xp: x.xp || 0,
+      ...Tide.traits(data),
     };
     if (create) {
       state.fish.push(next);
@@ -946,7 +965,7 @@ function settings() {
   stop();
   today();
   modal(
-    '鱼塘设置',
+    '应用设置',
     '<form id="prefs"><label>我的昵称<input required maxlength="12" name="voice" value="' +
       e(state.voice) +
       '"></label><div class="settingsRow"><label>每日 API 请求上限<input type="number" min="0" max="300" required name="limit" value="' +
@@ -956,7 +975,16 @@ function settings() {
       '"></label></div><p>本机今天已尝试 ' +
       state.calls +
       ' 次，包括失败的请求。仅为本地限次，清空应用数据会重置，不等于金额限额。离线演示不计费。</p>' +
-      '<h3>小鱼与模型</h3>' +
+      '<div class="settingsRow">' +
+      inputLine('会话字符上限', 'chars', state.chars, 1600, 12000) +
+      inputLine('日 Token 预算', 'tokens', state.tokenLimit, 0, 5000000) +
+      '</div><p>今日服务商已报 ' +
+      ink(state.usage.actual) +
+      ' Token，另有 ' +
+      ink(state.usage.estimated) +
+      ' 估算或待结算。发送前按请求字节及输出上限预留，费用以服务商为准。</p>' +
+      button('importCard', '导入角色卡', 'plus', 'new') +
+      '<h3>伙伴与模型</h3>' +
       state.fish
         .map((f) =>
           button(
@@ -967,7 +995,7 @@ function settings() {
           ),
         )
         .join('') +
-      '<p>点选小鱼可配置 DeepSeek、GPT 或其他兼容接口。模型密钥仅在内存，重新打开需重填。聊天、人设和收藏保存在本机，最多保留约 1,600 条消息。关闭或切到后台会停止自动漫聊。</p>' +
+      '<p>点选伙伴可配置 DeepSeek、GPT 或其他兼容接口。模型密钥仅在内存，重新打开需重填。聊天、人设和收藏保存在本机，最多保留约 1,600 条消息。关闭或切到后台会停止自动漫聊。</p>' +
       button('clear', '清空本会话记录', 'trash-2', 'danger') +
       '<div class="buttons">' +
       button('forget', '清除本次密钥', '', 'secondary') +
@@ -977,14 +1005,37 @@ function settings() {
     ev.preventDefault();
     const data = Object.fromEntries(new FormData(ev.target));
     state.limit = +data.limit;
+    state.chars = +data.chars;
+    state.tokenLimit = +data.tokens;
     state.autoMax = +data.max;
-    state.voice = data.voice.trim() || '岛主';
+    state.voice = data.voice.trim() || '屋主';
     save();
     sheet.close();
     draw();
   };
 }
 function act(a, id) {
+  if (roomAction(a, id)) return;
+  if (
+    [
+      'mem',
+      'note',
+      'memorySwitch',
+      'lock',
+      'drop',
+      'erase',
+      'bond',
+      'change',
+      'pick',
+      'preview',
+      'exportCard',
+      'importCard',
+      'loadCard',
+      'copyCard',
+      'invite',
+    ].includes(a)
+  )
+    return more(a, id);
   if (a === 'room') route(id);
   if (a === 'make') makeGroup();
   if (a === 'editGroup') makeGroup(true);
@@ -1004,19 +1055,14 @@ function act(a, id) {
     const title = getGroup()?.name || fish(room).name;
     modal(
       '清空「' + title + '」的聊天？',
-      '<p>只删除本机当前会话的消息、收藏和对应的手账摘录，保留人设、成长值和其他会话。此操作无法撤销，已发往服务商的数据不受影响。</p><div class="buttons">' +
+      '<p>只删除本机当前会话的消息、收藏、关系、回忆与对应的手账摘录，保留人设、成长值和其他会话。此操作无法撤销，已发往服务商的数据不受影响。</p><div class="buttons">' +
         button('close', '取消', '', 'secondary') +
         button('confirmClear', '确认清空', 'trash-2', 'primary') +
         '</div>',
     );
   }
   if (a === 'confirmClear') {
-    const ids = new Set(state.log.filter((m) => m.room === room).map((m) => m.id));
-    state.log = state.log.filter((m) => m.room !== room);
-    for (const id of Object.keys(state.stats))
-      state.stats[id] = state.stats[id].filter(
-        (s) => !ids.has(s.mid) && state.log.some((m) => m.id === s.mid),
-      );
+    Tide.reset(state, room);
     drafts[room] = '';
     lastErr = '';
     target = '';
@@ -1038,11 +1084,14 @@ function act(a, id) {
   }
   if (a === 'chats')
     modal(
-      '我的鱼塘',
+      '我的会话',
       groups() +
         '<div class="listLabel">私聊伙伴</div>' +
         contacts() +
-        button('new', '添加小鱼', 'plus', 'new'),
+        button('residents', '邀请入住', 'circle-plus', 'new') +
+        button('new', '自定义伙伴', 'plus', 'new') +
+        button('souls', '灵魂连接', 'waves', 'rowbtn') +
+        button('settings', '应用设置', 'settings', 'rowbtn'),
     );
   if (a === 'stop') stop();
   if (a === 'auto') {
@@ -1050,7 +1099,7 @@ function act(a, id) {
       stop();
       return;
     }
-    if (pool().length < 2) return toast('漫聊需要至少两条已就绪且活跃值大于 0 的小鱼。');
+    if (livePool().length < 2) return toast('漫聊需要两位可主动发言的伙伴。请检查作息、活跃值与每日上限。');
     auto = true;
     left = state.autoMax;
     refresh();
@@ -1076,7 +1125,7 @@ function act(a, id) {
   }
   if (a === 'mention')
     modal(
-      '点名一位小鱼',
+      '点名一位伙伴',
       members()
         .map((f) =>
           button('target:' + f.id, av(f) + e(f.name) + '<small>' + e(label(f)) + '</small>', '', 'contact'),
@@ -1098,6 +1147,7 @@ function act(a, id) {
   }
   if (a === 'pin') {
     const m = state.log.find((o) => o.id === id);
+    if (m.omit) return toast('这条原话已从模型上下文排除，可另外手写回忆。');
     m.pin = !m.pin;
     save();
     const s = $('#stream'),
@@ -1109,6 +1159,7 @@ function act(a, id) {
   if (a === 'jump') {
     const m = state.log.find((o) => o.id === id);
     if (!m) return;
+    if (!getGroup(m.room)) Tide.room(state, m.room).view = 'chat';
     route(m.room);
     revealed = state.log.length;
     $('#stream').innerHTML = thread();
@@ -1137,11 +1188,12 @@ document.addEventListener('input', (ev) => {
       save();
       $('aside').innerHTML = side();
       $('header').innerHTML = topbar();
+      if (invited && !f.energy) stop();
       if (auto && !busy) {
         clearTimeout(timer);
         if (pool().length < 2) {
           stop();
-          toast('漫聊暂停，需要两条活跃小鱼');
+          toast('漫聊暂停，需要两位活跃伙伴');
         } else loop();
       }
     } else $('#v2').textContent = el.value;
@@ -1162,7 +1214,8 @@ window.back = () => {
     return true;
   }
   if (!group()) {
-    route('bay');
+    if (priv() && mode() === 'watch') act('live');
+    else route(returnGroup || state.houseId);
     return true;
   }
   return false;

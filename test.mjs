@@ -43,15 +43,15 @@ test('群之间、群私之间和不同私聊之间均隔离，第二条鱼能�
   assert.equal(P.request(b, 'bay', s).store, false);
   assert.equal(P.request(a, 'bay', s).thinking.type, 'disabled');
 });
-test('上下文窗口仅带十条近期消息与三条更早的收藏，开场样本排除', () => {
+test('上下文窗口最多带三十二条近期消息与三条更早的收藏，开场样本排除', () => {
   const s = P.start(),
     f = s.fish[0];
   f.provider = 'openai';
   for (let i = 0; i < 60; i++) s.log.push({ from: 'me', room: 'bay', text: 'entry-' + i, pin: i < 5 });
   const data = JSON.parse(P.request(f, 'bay', s).input);
-  assert.equal(data.最近对话.length, 10);
+  assert.equal(data.最近对话.length, 32);
   assert.equal(data.收藏的回忆.length, 3);
-  assert.equal(data.最近对话[0].text, 'entry-50');
+  assert.equal(data.最近对话[0].text, 'entry-28');
   assert.equal(data.收藏的回忆[0].text, 'entry-2');
 });
 test('解包 DeepSeek 和 OpenAI 两种响应，空响应不冒充成功', () => {

@@ -22,7 +22,7 @@ public class PondActivity extends Activity {
   @Override protected void onCreate(Bundle state){
     super.onCreate(state);
     FrameLayout frame = new FrameLayout(this);
-    frame.setBackgroundColor(0xfff4fbff);
+    frame.setBackgroundColor(0xfffffaf4);
     getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
     if(android.os.Build.VERSION.SDK_INT>=30){
       getWindow().setDecorFitsSystemWindows(false);
@@ -46,8 +46,8 @@ public class PondActivity extends Activity {
         String url=req.getUrl().toString();
         if(url.startsWith(ROOT)){
           String path=url.substring(ROOT.length());
-          if(path.matches("index[.]html|(icons|core|app)[.]js|style[.]css|(sea|f[0-5])[.]svg")){
-            String mime=path.endsWith(".svg")?"image/svg+xml":path.endsWith(".css")?"text/css":path.endsWith(".js")?"text/javascript":"text/html";
+          if(path.matches("index[.]html|(icons|core|island|tide|app|home|house)[.]js|(style|tide|house)[.]css|((maid|mini)([789]|1[0-3])?|mood|ocean|hall)[.]png|(sea|f[0-5])[.]svg")){
+            String mime=path.endsWith(".png")?"image/png":path.endsWith(".svg")?"image/svg+xml":path.endsWith(".css")?"text/css":path.endsWith(".js")?"text/javascript":"text/html";
             try{return new WebResourceResponse(mime,"UTF-8",getAssets().open(path));}catch(IOException ignored){}
           }
         }

@@ -24,14 +24,22 @@ export function createPond(transport = fetch) {
       if (req.headers.host !== host) return send(403, '{}');
       if (req.method === 'GET') {
         const name = req.url === '/' ? 'index.html' : req.url.slice(1);
-        if (!/^(index\.html|(app|core|icons)\.js|style\.css|(f[0-5]|sea)\.svg)$/.test(name))
+        if (
+          !/^(index\.html|(app|core|island|tide|icons|home|house)\.js|(style|tide|house)\.css|((maid|mini)([789]|1[0-3])?|mood|ocean|hall)\.png|(f[0-5]|sea)\.svg)$/.test(
+            name,
+          )
+        )
           return send(404, '{}');
         return send(
           200,
           readFileSync(new URL('web/' + name, import.meta.url)),
-          { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' }[
-            name.split('.').pop()
-          ],
+          {
+            html: 'text/html',
+            js: 'text/javascript',
+            css: 'text/css',
+            svg: 'image/svg+xml',
+            png: 'image/png',
+          }[name.split('.').pop()],
         );
       }
       const provider = /^\/reply\/(openai|deepseek)$/.exec(req.url)?.[1];

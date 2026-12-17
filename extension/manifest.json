@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "同檐 · AI 伙伴",
+  "version": "0.3.0",
+  "description": "在独立标签页打开同檐。支持离线演示和自填模型，聊天记录保存在本机。",
+  "action": {
+    "default_title": "打开同檐"
+  },
+  "background": {
+    "service_worker": "launch.js"
+  },
+  "host_permissions": [
+    "https://api.openai.com/*",
+    "https://api.deepseek.com/*"
+  ]
+}

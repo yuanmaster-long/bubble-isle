@@ -1,0 +1,244 @@
+.chip.ocean {
+  background: #e7f4ff;
+  color: #236eca;
+}
+.chip.rose {
+  background: #fff0f4;
+  color: #bb5274;
+}
+.chips {
+  scrollbar-width: thin;
+}
+.pairs,
+.controls,
+.lagoon,
+.lagoon > div,
+.pickers,
+.mood,
+.noteTitle,
+.noteFoot,
+.eventline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pairs {
+  margin: 10px 0 -6px;
+}
+.pairs button {
+  flex: 1;
+  padding: 8px 5px;
+}
+.lagoon,
+.noteFoot,
+.mood,
+.eventline {
+  justify-content: space-between;
+}
+.lagoon {
+  padding: 18px 14px;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #ddf6ff, #e4efff 75%, #ede7ff);
+  color: #214880;
+}
+.lagoon > .primary {
+  padding: 9px 12px;
+}
+.lagoon > div .ic {
+  color: #3788de;
+}
+.lagoon strong {
+  font-size: 17px;
+}
+.lagoon small {
+  color: #51739c;
+}
+.controls {
+  margin: 12px 0;
+}
+.switch {
+  padding: 9px 8px;
+  flex: 1;
+  background: #f1f6fc;
+  font-size: 13px;
+  color: #476589;
+}
+.switch.on {
+  background: #e4f9f2;
+  color: #0c846c;
+}
+.switch .ic {
+  width: 16px;
+}
+#findMemo,
+#cardText {
+  margin: 14px 0 4px;
+}
+.memoryCard {
+  padding: 15px 14px;
+  border: 1px solid #ddebf5;
+  border-radius: 15px;
+  margin-top: 12px;
+  box-shadow: 0 3px 10px #21589007;
+}
+.noteTitle,
+.noteFoot {
+  font-size: 13px;
+  color: #4873a1;
+  font-weight: 600;
+}
+.noteTitle small,
+.noteFoot small {
+  font-size: 11px;
+  font-weight: 400;
+}
+.noteTitle small {
+  margin-left: auto;
+}
+.noteFoot small {
+  margin-right: auto;
+}
+.noteFoot .ib {
+  width: 27px;
+  height: 28px;
+}
+.noteFoot .ic {
+  width: 16px;
+}
+.fragment {
+  margin: 10px 0;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.meters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 18px;
+  margin: 9px 0 5px;
+}
+.meters small {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 5px;
+}
+.meters i {
+  min-width: 0;
+}
+.meters > div:nth-child(1) i {
+  background: #f585a4;
+}
+.meters > div:nth-child(2) i {
+  background: #a28ae9;
+}
+.meters > div:nth-child(4) i {
+  background: #4bc9ad;
+}
+.meters strong {
+  color: #315b8b;
+}
+.pickers {
+  overflow: auto;
+  margin: 8px 0 16px;
+  padding: 2px;
+}
+.pickfish {
+  white-space: nowrap;
+  padding: 6px 10px;
+  font-size: 13px;
+  border: 1px solid var(--rule);
+}
+.pickfish .av {
+  width: 26px;
+  height: 26px;
+}
+.pickfish.chosen {
+  background: #ebf6ff;
+  border-color: #71b1ff;
+  color: #166fd3;
+}
+.mood {
+  justify-content: flex-start;
+  color: #4273b1;
+  background: #eff6ff;
+  border-radius: 13px;
+  padding: 10px 15px;
+}
+.mood small {
+  margin-left: auto;
+}
+.eventline {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+}
+.traits {
+  padding: 12px;
+  margin-top: 14px;
+  background: #f5faff;
+  border-radius: 12px;
+}
+.traits summary {
+  font-weight: 600;
+  color: #337ec8;
+  cursor: pointer;
+}
+.traits label {
+  font-size: 13px;
+  display: block;
+  margin-top: 10px;
+}
+.peek {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font:
+    13px/1.7 Consolas,
+    monospace;
+  background: #f4f9fe;
+  padding: 14px;
+  border-radius: 14px;
+}
+dialog[data-page='vessel'] .modalTitle {
+  position: sticky;
+  top: -22px;
+  padding-block: 8px;
+  background: white;
+  z-index: 2;
+}
+@media (max-width: 780px) {
+  dialog[data-page='vessel'] .modalTitle {
+    top: -17px;
+  }
+  .chips {
+    gap: 5px;
+    scrollbar-width: none;
+  }
+  .chips .chip {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .chips .chip .ic {
+    width: 13px;
+  }
+  .chips .stop {
+    order: -1;
+  }
+  .lagoon {
+    padding: 14px 10px;
+  }
+  .noteFoot {
+    gap: 5px;
+  }
+  .energy .ic {
+    flex: none;
+  }
+  .pairs .chip {
+    font-size: 12px;
+  }
+}
+
+.auto[data-a='invite'] svg {
+  fill: none;
+}
