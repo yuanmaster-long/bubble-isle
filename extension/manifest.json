@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "同檐 · AI 伙伴",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "description": "在独立标签页打开同檐。支持离线演示和自填模型，聊天记录保存在本机。",
   "action": {
     "default_title": "打开同檐"

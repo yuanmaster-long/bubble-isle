@@ -56,13 +56,6 @@ const group = () => !!getGroup(),
   mobile = () => innerWidth <= 780;
 const uid = () => crypto.randomUUID();
 function save() {
-  if (state.log.length > 1600) {
-    const old = state.log
-      .slice(0, -1400)
-      .filter((m) => m.pin)
-      .slice(-100);
-    state.log = [...old, ...state.log.slice(-1400)];
-  }
   try {
     localStorage.setItem(key, JSON.stringify(state));
   } catch {
@@ -265,12 +258,92 @@ function bubble(m) {
     '</div></div></article>'
   );
 }
+function dateHeading(at) {
+  const date = new Date(at);
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) return '今天';
+  today.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return '昨天';
+  return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+function messages(list) {
+  let previous = '';
+  return list
+    .slice(-revealed)
+    .map((m) => {
+      const day = dateHeading(m.at);
+      const divider = day === previous ? '' : '<div class="daymark">' + day + '</div>';
+      previous = day;
+      return divider + bubble(m);
+    })
+    .join('');
+}
+function historyPanel() {
+  const list = state.log.filter((m) => m.room === room).reverse();
+  modal(
+    '聊天记录 · ' + e(fish(room).name),
+    '<div class="findBar"><input id="findText" type="search" placeholder="搜索消息内容" aria-label="搜索消息内容">' +
+      '<label><input type="checkbox" id="savedOnly">仅收藏</label></div><p id="resultCount"></p><div id="matches"></div>',
+  );
+  const field = $('#findText'),
+    pinned = $('#savedOnly');
+  function filterMessages() {
+    const term = field.value.trim().toLowerCase();
+    const results = list.filter((m) => (!pinned.checked || m.pin) && m.text.toLowerCase().includes(term));
+    $('#resultCount').textContent = results.length
+      ? '共 ' + results.length + ' 条 · 点消息查看上下文'
+      : '没有匹配的消息';
+    const box = $('#matches');
+    let shown = 0;
+    function more() {
+      box.querySelector('.older')?.remove();
+      const page = results.slice(shown, shown + 40);
+      box.insertAdjacentHTML(
+        'beforeend',
+        page
+          .map((m) =>
+            button(
+              'jump:' + m.id,
+              '<small>' +
+                e(m.from === 'me' ? state.voice : fish(room).name) +
+                '　' +
+                dateHeading(m.at) +
+                ' ' +
+                time(m.at) +
+                (m.pin ? '　★' : '') +
+                '</small><span>' +
+                e(m.text) +
+                '</span>',
+              '',
+              'hit',
+            ),
+          )
+          .join(''),
+      );
+      shown += page.length;
+      if (shown < results.length) {
+        const next = document.createElement('button');
+        next.className = 'older';
+        next.textContent = '更多结果';
+        next.onclick = more;
+        box.append(next);
+      }
+    }
+    box.replaceChildren();
+    more();
+  }
+  field.oninput = pinned.onchange = filterMessages;
+  filterMessages();
+  field.focus();
+}
 function thread() {
   const list = state.log.filter((m) => m.room === room);
   return (
     (list.length > revealed ? button('older', '加载更早的消息', '', 'older') : '') +
     (list.length
-      ? list.slice(-revealed).map(bubble).join('')
+      ? group()
+        ? list.slice(-revealed).map(bubble).join('')
+        : messages(list)
       : group()
         ? '<div class="empty">' +
           ic('messages-square', 25) +
@@ -433,26 +506,39 @@ function draw() {
     scene() +
     '<div id="stream">' +
     thread() +
-    '</div><footer>' +
+    '</div>' +
+    (!group() ? button('latest', '回到最新', 'chevron-down', 'newest') : '') +
+    '<footer>' +
     foot() +
     '</footer></main><section>' +
     profile() +
     '</section>';
   mountScene();
+  $('#stream').onscroll = showLatest;
   bottom();
 }
 function bottom() {
   const v = $('#stream');
   v.scrollTop = v.scrollHeight;
 }
+function showLatest() {
+  const list = $('#stream');
+  $('.newest')?.classList.toggle('shown', list.scrollHeight - list.scrollTop - list.clientHeight > 100);
+}
 function refresh() {
+  const stream = $('#stream');
+  const reading =
+    !group() && mode() === 'chat' && stream.scrollHeight - stream.scrollTop - stream.clientHeight > 80;
+  const scroll = stream.scrollTop;
   $('aside').innerHTML = side();
   $('header').innerHTML = topbar();
   $('section').innerHTML = profile();
   $('#stream').innerHTML = thread();
   $('.chips').outerHTML = foot().split('<form')[0];
   updateScene();
-  bottom();
+  if (reading) stream.scrollTop = scroll;
+  else bottom();
+  showLatest();
   if (sheet.open && sheet.dataset.page === 'journal') $('.sheetprofile').innerHTML = profile();
 }
 function modal(title, body, page = '') {
@@ -490,8 +576,10 @@ function route(id) {
   target = '';
   lastErr = '';
   revealed = 60;
-  if (!getGroup(id)) selected = id;
-  else if (!getGroup(id).members.includes(selected)) selected = getGroup(id).members[0];
+  if (!getGroup(id)) {
+    selected = id;
+    if (priv()) cabin().view = 'chat';
+  } else if (!getGroup(id).members.includes(selected)) selected = getGroup(id).members[0];
   draw();
 }
 
@@ -779,6 +867,7 @@ function send(text) {
   storeMsg({ from: 'me', text: text.trim().slice(0, 500), room, at: Date.now(), id: uid() });
   $('footer').innerHTML = foot();
   refresh();
+  bottom();
   if (!mobile()) $('#draft').focus();
   round(f);
 }
@@ -1138,9 +1227,11 @@ function act(a, id) {
     $('footer').innerHTML = foot();
     $('#draft').focus();
   }
+  if (a === 'latest') bottom();
+  if (a === 'history') historyPanel();
   if (a === 'older') {
     const s = $('#stream'),
-      v = s.scrollHeight;
+      v = s.scrollHeight - s.scrollTop;
     revealed += 60;
     s.innerHTML = thread();
     s.scrollTop = s.scrollHeight - v;
@@ -1159,6 +1250,17 @@ function act(a, id) {
   if (a === 'jump') {
     const m = state.log.find((o) => o.id === id);
     if (!m) return;
+    if (m.room === room && !group()) {
+      sheet.close();
+      cabin().view = 'chat';
+      revealed = Math.max(60, state.log.filter((m) => m.room === room).length);
+      draw();
+      const target = document.getElementById('m-' + id);
+      target.scrollIntoView({ block: 'center' });
+      target.classList.add('glow');
+      showLatest();
+      return;
+    }
     if (!getGroup(m.room)) Tide.room(state, m.room).view = 'chat';
     route(m.room);
     revealed = state.log.length;

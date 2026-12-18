@@ -46,7 +46,7 @@ public class PondActivity extends Activity {
         String url=req.getUrl().toString();
         if(url.startsWith(ROOT)){
           String path=url.substring(ROOT.length());
-          if(path.matches("index[.]html|(icons|core|island|tide|app|home|house)[.]js|(style|tide|house)[.]css|((maid|mini)([789]|1[0-3])?|mood|ocean|hall)[.]png|(sea|f[0-5])[.]svg")){
+          if(path.matches("index[.]html|(icons|core|island|tide|app|home|zero|house)[.]js|(style|tide|house)[.]css|((maid|mini)([789]|1[0-3])?|mood|ocean|zero|hall)[.]png|(sea|f[0-5])[.]svg")){
             String mime=path.endsWith(".png")?"image/png":path.endsWith(".svg")?"image/svg+xml":path.endsWith(".css")?"text/css":path.endsWith(".js")?"text/javascript":"text/html";
             try{return new WebResourceResponse(mime,"UTF-8",getAssets().open(path));}catch(IOException ignored){}
           }

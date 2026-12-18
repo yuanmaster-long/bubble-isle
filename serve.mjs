@@ -25,7 +25,7 @@ export function createPond(transport = fetch) {
       if (req.method === 'GET') {
         const name = req.url === '/' ? 'index.html' : req.url.slice(1);
         if (
-          !/^(index\.html|(app|core|island|tide|icons|home|house)\.js|(style|tide|house)\.css|((maid|mini)([789]|1[0-3])?|mood|ocean|hall)\.png|(f[0-5]|sea)\.svg)$/.test(
+          !/^(index\.html|(app|core|island|tide|icons|home|zero|house)\.js|(style|tide|house)\.css|((maid|mini)([789]|1[0-3])?|mood|ocean|zero|hall)\.png|(f[0-5]|sea)\.svg)$/.test(
             name,
           )
         )

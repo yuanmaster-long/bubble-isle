@@ -6,3 +6,5 @@
 - DeepSeek 鲸鱼娘原型来自上善无形。相关改编美术依照 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 共享，须署名、标明修改、保留许可链接、非商业使用并以相同方式共享改编作品。
 - 项目使用 AI 辅助重绘全身及 Q 版立绘、服饰和表情，并添加表情合成、动作与触碰反馈。web/maid*.png、mini*.png 为角色立绘与小人，mood.png 为表情图，hall.png 与 ocean.png 为项目提供的场景图。场景美术随应用展示，独立使用请联系项目维护者核实许可。
 - 模型和产品名称归各自权利人所有。本项目由社区独立开发。
+
+零号半身互动版使用 web/zero.png。基于上善无形的鲸鱼娘原型及 ZipZipPipe 的女仆二次设计，使用 AI 辅助绘制，再进行半身裁切、分层、局部补绘和动作改编。此衍生美术沿用上述 CC BY-NC-SA 4.0 条件和署名，独立于代码 MIT 许可。

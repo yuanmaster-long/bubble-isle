@@ -6,3 +6,5 @@ Run node serve.mjs using Node.js 24 and open http://127.0.0.1:4277/ . Run node -
 
 Offline demo dialogue is scripted. Optional model providers may charge for requests. Configured providers receive context from the active room. Keys are session-only. Each app stores history separately. No cloud sync or background scheduler.
 
+
+Version 0.3.2 adds Zero, a half-body companion in the DeepSeek private room. Drag the face to tilt the head, tap the bangs to nod and move individual strands, fins, sleeves or ribbons. See web/zero.js and ART-CREDITS.md for the animation code and separate art terms.
