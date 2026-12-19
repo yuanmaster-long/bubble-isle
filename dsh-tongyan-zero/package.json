@@ -1,0 +1,39 @@
+{
+  "name": "dsh-tongyan-zero",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "同檐 · 零号 — 在 DSH 右侧栏放一个零号半身 2D 交互动画（眨眼、晃头、触摸反馈），带四套代码画的背景和输入区一键开关。",
+  "icon": "icon.svg",
+  "license": "MIT",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "assets/web",
+    "README.md",
+    "NOTICE.md",
+    "LICENSE",
+    "LICENSE-lucide.txt",
+    "ART-CREDITS.md"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  }
+}

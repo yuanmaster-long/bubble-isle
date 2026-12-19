@@ -1,0 +1,4 @@
+# dsh-tongyan-zero bundle patch: inserts this plugin into the profile's layer stack.
+- insert:
+    - id: dsh-tongyan-zero
+      name: 'dsh-tongyan-zero'
