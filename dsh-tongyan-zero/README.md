@@ -27,6 +27,9 @@ plugin_manager install_bundle   target = <本目录的绝对路径>
 
 装好后完全退出 DSH 再打开。
 
+要求 **DSH ≥ 0.2.3**（`engines.dsh: ">=0.2.3"`）；`/tongyan-zero` 路由显式声明 `auth: 'required'`，走 DSH 的
+宿主路由准入（没有已登录 Peer 的请求会被拒绝）。
+
 ## 用
 
 - 右侧栏（或 ⌘/Ctrl 布局按钮 → 打开右侧边栏）→ 引导页里的 **「同檐 · 零号」** 卡片，点开就是零号。

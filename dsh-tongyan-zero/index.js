@@ -73,6 +73,9 @@ export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: PREFIX,
+    // DSH 0.2.3+ route admission: require a live authenticated Peer.
+    // (The package also declares engines.dsh >= 0.2.3 so older hosts refuse to load it.)
+    auth: 'required',
     handler: (req, res) => {
       let pathname = PREFIX
       try { pathname = new URL(req.url ?? PREFIX, 'http://localhost').pathname } catch {}
