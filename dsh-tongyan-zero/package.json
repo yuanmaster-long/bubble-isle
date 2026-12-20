@@ -1,6 +1,6 @@
-{
+﻿{
   "name": "dsh-tongyan-zero",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "同檐 · 零号 — 在 DSH 右侧栏放一个零号半身 2D 交互动画（眨眼、晃头、触摸反馈），带四套代码画的背景和输入区一键开关。",
   "icon": "icon.svg",
